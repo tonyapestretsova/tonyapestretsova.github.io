@@ -125,3 +125,22 @@ dialog{border:none;border-radius:var(--radius);padding:0;max-width:420px;width:9
 .cart-product img{display:block;width:64px;height:64px;object-fit:cover;border-radius:9px}
 [aria-invalid="true"]{outline:2px solid #9c1e4b}
 @media(max-width:480px){.cart-item{flex-wrap:wrap;gap:.65rem}.cart-layout>*{min-width:0}}
+
+.empty-cart-card {
+  width: min(100%, 20rem);
+  margin: 0.35rem 0 1rem;
+  padding: clamp(1.15rem, 3vw, 1.8rem);
+  border: 1px solid #e6dcd5;
+  border-radius: 10px;
+  background: #fffcf8;
+}
+.empty-cart-card h2 {
+  margin: 0 0 .55rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.25rem, 5vw, 1.55rem);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.empty-cart-card p { margin: 0 0 .9rem; }
+.empty-cart-card .btn { background: #753b4c; }
+.empty-cart-card .btn:hover { background: #592a39; }

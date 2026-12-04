@@ -147,7 +147,7 @@
     const entries = Object.entries(cart).filter(([id]) => PRODUCTS.some(p => p.id === id));
 
     if(entries.length === 0){
-      root.innerHTML = `<p class="lead">Корзина пуста. <a href="catalog.html">Перейти в каталог</a>.</p>`;
+      root.replaceChildren($("#empty-cart").content.cloneNode(true));
       $("#checkout-panel").hidden = true;
       return;
     }
