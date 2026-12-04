@@ -35,7 +35,7 @@
     const el = document.createElement("article");
     el.className = "card";
     el.innerHTML = `
-      <a class="card-img" href="${ROOT}bukety/${p.id}.html" aria-label="${p.name}">${p.emoji}</a>
+      <a class="card-img" href="${ROOT}bukety/${p.id}.html" aria-label="${p.name}"><img src="${ROOT}assets/flowers/${p.id}.webp" alt="" loading="lazy"></a>
       <div class="card-body">
         ${p.badge ? `<span class="badge">${p.badge}</span>` : ""}
         <h3><a href="${ROOT}bukety/${p.id}.html">${p.name}</a></h3>
@@ -54,7 +54,7 @@
       const b = e.target.closest("[data-add]");
       if(!b) return;
       addToCart(b.dataset.add);
-      const old = b.textContent;
+      const old = "В корзину";
       b.textContent = "Добавлено ✓";
       setTimeout(() => b.textContent = old, 900);
     });
@@ -123,6 +123,7 @@
     b.addEventListener("click", () => {
       const open = n.classList.toggle("open");
       b.setAttribute("aria-expanded", open);
+      b.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
       b.textContent = open ? "✕" : "☰";
     });
   }
@@ -156,7 +157,7 @@
       </div>`;
     }).join("") + `<p class="total">Итого: ${fmt(cartTotal())}</p>`;
 
-    root.addEventListener("click", e => {
+    root.onclick = e => {
       const inc = e.target.closest("[data-inc]");
       const dec = e.target.closest("[data-dec]");
       const del = e.target.closest("[data-del]");
@@ -164,13 +165,20 @@
       if(inc){ c[inc.dataset.inc]++; setCart(c); renderCart(); }
       if(dec){ const id = dec.dataset.dec; c[id]--; if(c[id] <= 0) delete c[id]; setCart(c); renderCart(); }
       if(del){ delete c[del.dataset.del]; setCart(c); renderCart(); }
-    }, { once:true });
+    };
+  }
+
+  function bindCheckout(){
+    if (!$("#checkout-form")) return;
 
     // доставка → показать адрес
     const delivery = $("#delivery"), addressRow = $("#address-row");
-    delivery?.addEventListener("change", () => {
+    function updateDelivery(){
       addressRow.hidden = delivery.value === "0";
-    });
+      $("#address").required = !addressRow.hidden;
+    }
+    delivery.addEventListener("change", updateDelivery);
+    updateDelivery();
 
     // форма
     const form = $("#checkout-form");
@@ -185,12 +193,14 @@
       if(!name || name.length < 2) return err.textContent = "Укажите имя.";
       if(!/^\+?\d[\d\s\-()]{8,}$/.test(phone)) return err.textContent = "Проверьте телефон.";
       if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err.textContent = "Проверьте email.";
+      if(delivery.value !== "0" && !$("#address").value.trim()) return err.textContent = "Укажите адрес доставки.";
+      if(!cartCount()) return;
       if(!date) return err.textContent = "Выберите дату доставки.";
 
       const total = cartTotal() + Number(delivery.value);
       const no = "FL-" + Date.now().toString().slice(-8);
       const orders = read(LS.orders, []);
-      orders.push({ no, name, phone, email, date, total, items: getCart(), created: new Date().toISOString() });
+      orders.push({ no, date, total, items: getCart(), created: new Date().toISOString() });
       write(LS.orders, orders);
 
       localStorage.removeItem(LS.cart);
@@ -215,12 +225,13 @@
     renderProduct();
     renderRelated();
     renderCart();
+    bindCheckout();
     bindBurger();
     bindAddButtons();
     bindDialogClose();
 
     // минимальная дата доставки — сегодня
     const d = $("#ddate");
-    if(d){ const t = new Date(); t.setDate(t.getDate()+1); d.min = t.toISOString().slice(0,10); }
+    if(d){ const t = new Date(); t.setDate(t.getDate()+1); d.min = [t.getFullYear(), String(t.getMonth()+1).padStart(2,"0"), String(t.getDate()).padStart(2,"0")].join("-"); }
   });
 })();

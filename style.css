@@ -106,3 +106,12 @@ dialog{border:none;border-radius:var(--radius);padding:0;max-width:420px;width:9
   .nav.open{display:flex;flex-direction:column;gap:.2rem;position:absolute;left:0;right:0;top:100%;background:#fff;padding:.8rem 1rem;border-bottom:1px solid #e6dcd5;box-shadow:0 8px 20px rgba(0,0,0,.08)}
   .nav.open a{padding:.6rem 0}
 }
+
+[hidden]{display:none!important}
+.hero{background:#ead2d2;border-radius:var(--radius);padding:clamp(1.25rem,4vw,3.5rem);margin-top:1rem}
+.hero-art,.product-art,.card-img img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--radius);filter:none}
+.card-img{aspect-ratio:1;overflow:hidden}
+.card-img img{border-radius:0;transition:transform .25s ease}
+.card-img:hover img{transform:scale(1.035)}
+:focus-visible{outline:3px solid #723150;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.card-img img{transition:none}}
