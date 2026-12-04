@@ -136,7 +136,13 @@
   // ---------- Корзина ----------
   function renderCart(){
     const root = $("#cart-root");
-    if(!root) return;
+    if (!root) return;
+    const loading = $("#cart-loading");
+    if (!Array.isArray(window.PRODUCTS) || !window.PRODUCTS.length) {
+      loading.textContent = "Не удалось загрузить цены. Обновите страницу.";
+      return;
+    }
+    loading.hidden = true;
     const cart = getCart();
     const entries = Object.entries(cart).filter(([id]) => PRODUCTS.some(p => p.id === id));
 
@@ -146,7 +152,6 @@
       return;
     }
 
-    $("#checkout-panel").hidden = false;
     root.innerHTML = entries.map(([id,q]) => {
       const p = PRODUCTS.find(x => x.id === id);
       return `<div class="cart-item">
@@ -164,6 +169,7 @@
       </div>`;
     }).join("");
     updateCartSummary();
+    $("#checkout-panel").hidden = false;
 
     root.onclick = e => {
       const inc = e.target.closest("[data-inc]");
@@ -187,7 +193,7 @@
 
   function bindCheckout(){
     const form = $("#checkout-form");
-    if (!form) return;
+    if (!form || !PRODUCTS.length) return;
     const delivery = $("#delivery");
     const address = $("#address");
     const date = $("#ddate");
@@ -279,6 +285,14 @@
     renderRelated();
     renderCart();
     bindCheckout();
+    if ($("#cart-root")) {
+      window.addEventListener("pageshow", event => {
+        if (event.persisted) renderCart();
+      });
+      window.addEventListener("storage", event => {
+        if (event.key === LS.cart || event.key === null) renderCart();
+      });
+    }
     bindBurger();
     bindAddButtons();
     bindDialogClose();
