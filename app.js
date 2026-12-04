@@ -10,7 +10,12 @@
   const read = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
   const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
-  const getCart = () => read(LS.cart, {});
+  const getCart = () => {
+    const cart = read(LS.cart, {});
+    if (!cart || typeof cart !== "object") return {};
+    return Object.fromEntries(Object.entries(cart).filter(([id, quantity]) =>
+      Number.isSafeInteger(quantity) && quantity > 0 && PRODUCTS.some(p => p.id === id)));
+  };
   const setCart = c => { write(LS.cart, c); updateCartCount(); };
   const cartTotal = () => {
     const c = getCart();
@@ -55,7 +60,7 @@
       if(!b) return;
       addToCart(b.dataset.add);
       const old = "В корзину";
-      b.textContent = "Добавлено ✓";
+      b.textContent = "Добавлено";
       setTimeout(() => b.textContent = old, 900);
     });
   }
@@ -137,16 +142,18 @@
 
     if(entries.length === 0){
       root.innerHTML = `<p class="lead">Корзина пуста. <a href="catalog.html">Перейти в каталог</a>.</p>`;
-      $("#checkout-form")?.closest("div")?.setAttribute("hidden","");
+      $("#checkout-panel").hidden = true;
       return;
     }
 
+    $("#checkout-panel").hidden = false;
     root.innerHTML = entries.map(([id,q]) => {
       const p = PRODUCTS.find(x => x.id === id);
       return `<div class="cart-item">
-        <div>
-          <strong>${p.name}</strong>
-          <div class="price-row"><span class="price">${fmt(p.price)}</span>${p.old?`<del>${fmt(p.old)}</del>`:""}</div>
+        <div class="cart-product">
+          <a href="bukety/${id}.html" aria-label="${p.name}"><img src="assets/flowers/${id}.webp" width="64" height="64" alt=""></a>
+          <div><a href="bukety/${id}.html"><strong>${p.name}</strong></a>
+          <div class="price-row"><span class="price">${fmt(p.price)} за букет</span></div></div>
         </div>
         <div class="qty">
           <button type="button" data-dec="${id}" aria-label="Меньше">−</button>
@@ -155,7 +162,8 @@
           <button type="button" data-del="${id}" aria-label="Удалить" style="margin-left:.5rem">×</button>
         </div>
       </div>`;
-    }).join("") + `<p class="total">Итого: ${fmt(cartTotal())}</p>`;
+    }).join("");
+    updateCartSummary();
 
     root.onclick = e => {
       const inc = e.target.closest("[data-inc]");
@@ -168,53 +176,98 @@
     };
   }
 
-  function bindCheckout(){
-    if (!$("#checkout-form")) return;
+  function updateCartSummary(){
+    const subtotal = cartTotal();
+    const fee = Number($("#delivery").value);
+    $("#cart-subtotal").textContent = fmt(subtotal);
+    $("#cart-delivery").textContent = fee ? fmt(fee) : "Бесплатно";
+    $("#cart-total").textContent = fmt(subtotal + fee);
+    return { fee, total: subtotal + fee };
+  }
 
-    // доставка → показать адрес
-    const delivery = $("#delivery"), addressRow = $("#address-row");
-    function updateDelivery(){
-      addressRow.hidden = delivery.value === "0";
-      $("#address").required = !addressRow.hidden;
+  function bindCheckout(){
+    const form = $("#checkout-form");
+    if (!form) return;
+    const delivery = $("#delivery");
+    const address = $("#address");
+    const date = $("#ddate");
+    const error = $("#form-error");
+    const name = $("#cname");
+    const phone = $("#cphone");
+    const email = $("#cemail");
+
+    function earliestDate(){
+      const day = new Date();
+      if (delivery.value !== "1300") day.setDate(day.getDate() + 1);
+      const month = String(day.getMonth() + 1).padStart(2, "0");
+      return [day.getFullYear(), month, String(day.getDate()).padStart(2, "0")].join("-");
     }
-    delivery.addEventListener("change", updateDelivery);
+
+    function updateDelivery(){
+      address.disabled = delivery.value === "0";
+      $("#address-row").hidden = address.disabled;
+      date.min = earliestDate();
+      if (!date.value || date.value < date.min) date.value = date.min;
+      updateCartSummary();
+    }
+
+    function clearError(){
+      error.textContent = "";
+      $$( "[aria-invalid]", form).forEach(field => field.removeAttribute("aria-invalid"));
+    }
+
+    delivery.addEventListener("change", () => { clearError(); updateDelivery(); });
+    form.addEventListener("input", clearError);
     updateDelivery();
 
-    // форма
-    const form = $("#checkout-form");
-    const err = $("#form-error");
-    form?.addEventListener("submit", ev => {
-      ev.preventDefault();
-      err.textContent = "";
-      const name = $("#cname").value.trim();
-      const phone = $("#cphone").value.trim();
-      const email = $("#cemail").value.trim();
-      const date = $("#ddate").value;
-      if(!name || name.length < 2) return err.textContent = "Укажите имя.";
-      if(!/^\+?\d[\d\s\-()]{8,}$/.test(phone)) return err.textContent = "Проверьте телефон.";
-      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err.textContent = "Проверьте email.";
-      if(delivery.value !== "0" && !$("#address").value.trim()) return err.textContent = "Укажите адрес доставки.";
-      if(!cartCount()) return;
-      if(!date) return err.textContent = "Выберите дату доставки.";
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      clearError();
+      const items = getCart();
+      if (!Object.keys(items).length) return;
+      const digits = phone.value.replace(/\D/g, "");
+      const checks = [
+        [name, name.value.trim().length < 2, "Укажите имя."],
+        [phone, !/^\+?[\d\s()-]+$/.test(phone.value.trim()) || digits.length < 10 || digits.length > 15, "Укажите телефон длиной от 10 до 15 цифр."],
+        [email, email.validity.typeMismatch, "Проверьте email или оставьте поле пустым."],
+        [address, !address.disabled && address.value.trim().length < 5, "Укажите улицу и номер дома."],
+        [date, !date.value || date.value < earliestDate(), "Выберите доступную дату получения."]
+      ];
+      const invalid = checks.find(([, failed]) => failed);
+      if (invalid){
+        const [field, , message] = invalid;
+        error.textContent = message;
+        field.setAttribute("aria-invalid", "true");
+        field.focus();
+        return;
+      }
 
-      const total = cartTotal() + Number(delivery.value);
-      const no = "FL-" + Date.now().toString().slice(-8);
-      const orders = read(LS.orders, []);
-      orders.push({ no, date, total, items: getCart(), created: new Date().toISOString() });
-      write(LS.orders, orders);
-
-      localStorage.removeItem(LS.cart);
+      const {fee, total} = updateCartSummary();
+      const no = "FL-" + Date.now().toString(36).toUpperCase();
+      const saved = read(LS.orders, []);
+      const orders = Array.isArray(saved) ? saved : [];
+      const order = { no, items, fee, total, date: date.value, payment: form.elements.pay.value, created: new Date().toISOString() };
+      try {
+        write(LS.orders, [...orders, order]);
+      } catch {
+        error.textContent = "Заказ не сохранился. Разрешите браузеру сохранять данные сайта и повторите попытку.";
+        return;
+      }
       setCart({});
       renderCart();
-
-      $("#done-no").textContent = no;
-      const dlg = $("#done-dlg");
-      if(dlg.showModal) dlg.showModal(); else alert("Заказ оформлен: " + no);
+      $("#done-no").textContent = no + " · " + fmt(total);
+      const dialog = $("#done-dlg");
+      if (dialog.showModal) dialog.showModal();
+      else dialog.setAttribute("open", "");
     });
   }
 
   function bindDialogClose(){
-    $$("dialog [data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
+    $$("dialog [data-close]").forEach(b => b.addEventListener("click", () => {
+      const dialog = b.closest("dialog");
+      if (dialog.close) dialog.close();
+      else dialog.removeAttribute("open");
+    }));
   }
 
   // ---------- init ----------
@@ -230,8 +283,5 @@
     bindAddButtons();
     bindDialogClose();
 
-    // минимальная дата доставки — сегодня
-    const d = $("#ddate");
-    if(d){ const t = new Date(); t.setDate(t.getDate()+1); d.min = [t.getFullYear(), String(t.getMonth()+1).padStart(2,"0"), String(t.getDate()).padStart(2,"0")].join("-"); }
   });
 })();
